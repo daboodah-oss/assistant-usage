@@ -15512,3 +15512,9 @@ timestamp_utc,usage_pct,plan,reset_iso,window,raw
 2026-12-04T05:11:37+00:00,8,Ultra,2026-12-06T02:41:26.396+00:00,weekly_GrokImagine,product=GrokImagine 8%
 2026-12-04T05:11:37+00:00,1,Ultra,2026-12-06T02:41:26.396+00:00,weekly_GrokTasks,product=GrokTasks 1%
 2026-12-04T05:11:37+00:00,25.7,Ultra,2026-12-06T02:41:00+00:00,grok_bot,"source=grok_bot_usage weekly=25.7% (platform reading; percent and reset included when the reading is available, not omitted under 1% the way the SuperGrok billing field is)"
+2026-12-04T05:43:37+00:00,25,Ultra,2026-12-06T02:41:26.396+00:00,weekly,"source=billing weekly=25% products=Cursor:2,GrokBot:14,GrokImagine:8,GrokTasks:1 api_tier=SuperGrok Heavy"
+2026-12-04T05:43:37+00:00,2,Ultra,2026-12-06T02:41:26.396+00:00,weekly_Cursor,product=Cursor 2%
+2026-12-04T05:43:37+00:00,14,Ultra,2026-12-06T02:41:26.396+00:00,weekly_GrokBot,product=GrokBot 14%
+2026-12-04T05:43:37+00:00,8,Ultra,2026-12-06T02:41:26.396+00:00,weekly_GrokImagine,product=GrokImagine 8%
+2026-12-04T05:43:37+00:00,1,Ultra,2026-12-06T02:41:26.396+00:00,weekly_GrokTasks,product=GrokTasks 1%
+2026-12-04T05:43:37+00:00,25.7,Ultra,2026-12-06T02:41:00+00:00,grok_bot,"source=grok_bot_usage weekly=25.7% (platform reading; percent and reset included when the reading is available, not omitted under 1% the way the SuperGrok billing field is)"
