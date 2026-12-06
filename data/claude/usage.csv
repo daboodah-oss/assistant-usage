@@ -9948,3 +9948,5 @@ timestamp_utc,usage_pct,plan,reset_iso,window,raw
 2026-12-06T20:30:03+00:00,7,pro,2026-12-07T21:59:59.984471+00:00,seven_day,"{""utilization"":7.0,""resets_at"":""2026-12-07T21:59:59.984471+00:00""}"
 2026-12-06T20:45:04+00:00,0,pro,,five_hour,"{""utilization"":0.0,""resets_at"":null}"
 2026-12-06T20:45:04+00:00,7,pro,2026-12-07T22:00:00.268564+00:00,seven_day,"{""utilization"":7.0,""resets_at"":""2026-12-07T22:00:00.268564+00:00""}"
+2026-12-06T21:00:03+00:00,0,pro,,five_hour,"{""utilization"":0.0,""resets_at"":null}"
+2026-12-06T21:00:03+00:00,7,pro,2026-12-07T21:59:59.745883+00:00,seven_day,"{""utilization"":7.0,""resets_at"":""2026-12-07T21:59:59.745883+00:00""}"
