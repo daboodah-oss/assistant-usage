@@ -16311,3 +16311,8 @@ timestamp_utc,usage_pct,plan,reset_iso,window,raw
 2026-12-07T09:15:22+00:00,6,Ultra,2026-12-13T02:41:26.396+00:00,weekly_GrokBot,product=GrokBot 6%
 2026-12-07T09:15:22+00:00,1,Ultra,2026-12-13T02:41:26.396+00:00,weekly_GrokChat,product=GrokChat 1%
 2026-12-07T09:15:22+00:00,8.3,Ultra,2026-12-13T02:41:00+00:00,grok_bot,"source=grok_bot_usage weekly=8.3% (platform reading; percent and reset included when the reading is available, not omitted under 1% the way the SuperGrok billing field is)"
+2026-12-07T09:38:12+00:00,8,Ultra,2026-12-13T02:41:26.396+00:00,weekly,"source=billing weekly=8% products=Cursor:1,GrokBot:6,GrokChat:1 api_tier=SuperGrok Heavy"
+2026-12-07T09:38:12+00:00,1,Ultra,2026-12-13T02:41:26.396+00:00,weekly_Cursor,product=Cursor 1%
+2026-12-07T09:38:12+00:00,6,Ultra,2026-12-13T02:41:26.396+00:00,weekly_GrokBot,product=GrokBot 6%
+2026-12-07T09:38:12+00:00,1,Ultra,2026-12-13T02:41:26.396+00:00,weekly_GrokChat,product=GrokChat 1%
+2026-12-07T09:38:12+00:00,8.3,Ultra,2026-12-13T02:41:00+00:00,grok_bot,"source=grok_bot_usage weekly=8.3% (platform reading; percent and reset included when the reading is available, not omitted under 1% the way the SuperGrok billing field is)"
