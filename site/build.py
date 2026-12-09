@@ -128,6 +128,20 @@ def main():
         # Headline series: the lane's weekly window. Claude writes five_hour /
         # seven_day / weekly_<model> windows, so accept seven_day as weekly.
         weekly = [r for r in rows if r["window"] in ("weekly", "seven_day")] or rows
+        # Grok: the billing weekly series and the platform grok_bot series
+        # measure the same unified pool (true since the Nov 2026 Ultra
+        # switch; in the paired data the billing figure is the bot figure
+        # truncated to a whole percent). The headline series is therefore
+        # the grok_bot series -- it carries the decimal precision -- with
+        # pre-grok_bot history spliced in from the billing series. The
+        # feed keeps writing both series; this is display only, and the
+        # card rounds the precise value to a whole percent for display.
+        # (Jeff, 2026-12-09: remove the separate Grok Bot meter.)
+        if lane == "grok":
+            bot = [r for r in rows if r["window"] == "grok_bot"]
+            if bot:
+                first_bot = bot[0]["ts"]
+                weekly = [r for r in weekly if r["ts"] < first_bot] + bot
         last = weekly[-1] if weekly else None
         reset_in = None
         if last and last["reset_iso"]:
@@ -173,48 +187,10 @@ def main():
                     }
             except Exception:
                 pass
-        # Extra series: Grok's separate weekly Bot limit (window=grok_bot) --
-        # the pool the Grok bots actually draw on, distinct from the headline
-        # SuperGrok Heavy pool. Rendered as a sub-block on the Grok card plus
-        # its own chart line. Absent until the lane writes grok_bot rows.
+        # No extra series: Grok's grok_bot readings ARE the headline series
+        # now (see the splice above), so there is no separate Grok Bot
+        # meter or chart line. The payload key stays for template stability.
         extra = None
-        if lane == "grok":
-            bot = [r for r in rows if r["window"] == "grok_bot"]
-            if bot:
-                blast = bot[-1]
-                breset_in = None
-                if blast["reset_iso"]:
-                    try:
-                        rt = datetime.fromisoformat(blast["reset_iso"])
-                        breset_in = (rt - now).total_seconds() / 3600.0
-                    except Exception:
-                        pass
-                btime_pct = btime_start = btime_reset = None
-                if breset_in is not None:
-                    total_h = 168.0
-                    btime_pct = round(min(100.0, max(0.0, (1 - breset_in / total_h) * 100)), 1)
-                    try:
-                        rt = datetime.fromisoformat(blast["reset_iso"])
-                        et = ZoneInfo(LOCAL_TZ)
-                        btime_start = (rt - timedelta(hours=total_h)).astimezone(et).strftime("%b %d")
-                        btime_reset = rt.astimezone(et).strftime("%b %d · %I:%M %p")
-                    except Exception:
-                        btime_pct = btime_start = btime_reset = None
-                extra = {
-                    "label": "Grok Bot",
-                    "color": "#b8e986",
-                    "latest": {
-                        "pct": blast["pct"], "plan": blast["plan"],
-                        "reset_iso": blast["reset_iso"],
-                        "reset_in_h": round(breset_in, 1) if breset_in is not None else None,
-                        "at": blast["ts"].isoformat(timespec="seconds"),
-                        "age_h": round((now - blast["ts"]).total_seconds() / 3600.0, 2),
-                    },
-                    "stats": {"samples": len(bot), "time_pct": btime_pct,
-                              "time_start": btime_start, "time_reset": btime_reset},
-                    "points": [{"t": r["ts"].isoformat(timespec="seconds"), "pct": r["pct"]}
-                               for r in bot],
-                }
         lanes[lane] = {
             "label": label, "color": color,
             "extra": extra,
@@ -388,8 +364,8 @@ def main():
   series; dashed lines project it to the reset (capped at 100%). The Muse card's
   free-tier equivalence uses the estimated 5x Power/Free allowance ratio, and the
   "Free" tick on its bar marks where one full Free-tier week runs out (20% of the
-  Power bar). The Grok card also tracks the separate weekly Grok Bot limit — the
-  pool the Grok bots actually draw on — as its own bar and chart line. One repo, one lane per assistant:
+  Power bar). Grok's single series is the platform (Grok Bot) reading, which
+  carries decimal precision; whole-percent displays round it properly. One repo, one lane per assistant:
   <a href="https://github.com/daboodah-oss/assistant-usage" style="color:#5aa2ff">daboodah-oss/assistant-usage</a>.</p>
 </div>
 <script>
@@ -431,20 +407,12 @@ cards.innerHTML = Object.entries(DATA.lanes).map(([lane, L]) => {
   const samplesNote = st.free_equiv != null && st.samples != null ? ` · ${st.samples} samples` : '';
   const mark = st.free_marker != null
     ? `<div class="freemark" style="left:${st.free_marker}%" title="One full Free-tier week ends here (${st.free_marker}% of the Power bar)"><span>Free</span></div>` : '';
-  const x = L.extra, xs = x && x.latest, xst = (x && x.stats) || {};
-  const extraBlock = xs ? (() => {
-    const xstale = xs.age_h != null && xs.age_h > 1;
-    const xcls = xs.pct >= 90 ? 'color:#f26d6d' : xs.pct >= 70 ? 'color:#f5b14c' : '';
-    const xrem = Math.max(0, 100 - xs.pct);
-    return `<div class="extra${xstale ? ' xstale' : ''}"><div class="k2"><span style="color:${x.color}">●</span> ${x.label} <span class="plan">– weekly limit</span>${xstale ? `<span class="stalebadge">STALE · last sample ${fmtAge(xs.age_h)}</span>` : ''}</div>
-    <div class="extrarow"><div class="extranum" style="${xcls}">${xs.pct}<span class="pct">%</span></div><div class="extrameta">Resets <b>${fmtDur(xs.reset_in_h)}</b></div></div>
-    <div class="fuelbar"><div style="width:${xs.pct}%; background:${statusColor(xs.pct)}"></div></div><div class="barlab"><span>0%</span><span><b>${xrem.toFixed(0)}%</b> remaining</span><span>100%</span></div>
-    ${xst.time_pct != null ? `<div class="timebar" title="Time elapsed in the current 7-day window"><div style="width:${xst.time_pct}%; background:${x.color}"></div></div><div class="timelab"><span>${xst.time_start}</span><span>resets ${xst.time_reset}</span></div>` : ''}</div>`;
-  })() : '';
+  // Whole-percent displays always use proper rounding (Math.round),
+  // never truncation: a precise 25.8% reading shows as 26%.
   return `<div class="card${stale ? ' stale' : ''}"><div class="k"><span style="color:${L.color}">●</span> ${L.label} <span class="plan">– ${plan}</span>${badge}</div>
-    <div class="toprow"><div class="bignum" style="${cls}">${s.pct}<span class="pct">%</span></div><div class="pills">${chips}</div></div>
-    <div class="fuelwrap">${mark}<div class="fuelbar"><div style="width:${s.pct}%; background:${statusColor(s.pct)}"></div></div><div class="barlab"><span>0%</span><span><b>${rem.toFixed(0)}%</b> remaining${samplesNote}</span><span>100%</span></div>${st.time_pct != null ? `<div class="timebar" title="Time elapsed in the current 7-day window"><div style="width:${st.time_pct}%; background:${L.color}"></div></div>` : ''}</div>
-    ${st.time_pct != null ? `<div class="timelab"><span>${st.time_start}</span><span>resets ${st.time_reset}</span></div>` : ''}${extraBlock}</div>`;
+    <div class="toprow"><div class="bignum" style="${cls}">${Math.round(s.pct)}<span class="pct">%</span></div><div class="pills">${chips}</div></div>
+    <div class="fuelwrap">${mark}<div class="fuelbar"><div style="width:${s.pct}%; background:${statusColor(s.pct)}"></div></div><div class="barlab"><span>0%</span><span><b>${Math.round(rem)}%</b> remaining${samplesNote}</span><span>100%</span></div>${st.time_pct != null ? `<div class="timebar" title="Time elapsed in the current 7-day window"><div style="width:${st.time_pct}%; background:${L.color}"></div></div>` : ''}</div>
+    ${st.time_pct != null ? `<div class="timelab"><span>${st.time_start}</span><span>resets ${st.time_reset}</span></div>` : ''}</div>`;
 }).join('');
 const histEl = document.getElementById('history');
 histEl.innerHTML = Object.entries(DATA.lanes)
@@ -453,7 +421,7 @@ histEl.innerHTML = Object.entries(DATA.lanes)
     const rows = L.cycles.map(c => {
       const sp = c.start.split(' '), ep = c.end.split(' ');
       const range = sp[0] === ep[0] ? `${sp[0]} ${sp[1]} – ${ep[1]}` : `${c.start} – ${c.end}`;
-      return `<tr><td>${range}</td><td>${c.final_pct}%</td><td>${c.peak_pct}%</td><td>${c.burn_per_hour}%/h</td><td>${c.samples}</td><td>${c.current ? '<span class="cur">In progress</span>' : ''}</td></tr>`;
+      return `<tr><td>${range}</td><td>${Math.round(c.final_pct)}%</td><td>${Math.round(c.peak_pct)}%</td><td>${c.burn_per_hour}%/h</td><td>${c.samples}</td><td>${c.current ? '<span class="cur">In progress</span>' : ''}</td></tr>`;
     }).join('');
     return `<div class="histlane"><h3><span style="color:${L.color}">●</span> ${L.label}</h3>
   <div class="histwrap"><table class="histtable"><thead><tr><th>Cycle</th><th>Final</th><th>Peak</th><th>Burn</th><th>Samples</th><th></th></tr></thead>
@@ -467,16 +435,6 @@ const datasets = Object.entries(DATA.lanes)
     borderColor: L.color, backgroundColor: L.color + '22',
     fill: false, tension: .25, pointRadius: 0, borderWidth: 2
   }));
-// Extra series (e.g. Grok Bot): a lane's secondary pool, charted alongside.
-Object.entries(DATA.lanes).forEach(([lane, L]) => {
-  if (!L.extra || !L.extra.points.length) return;
-  datasets.push({
-    label: L.extra.label,
-    data: L.extra.points.map(p => ({x: new Date(p.t), y: p.pct})),
-    borderColor: L.extra.color, backgroundColor: L.extra.color + '22',
-    fill: false, tension: .25, pointRadius: 0, borderWidth: 2
-  });
-});
 // Dashed projection per lane: current burn rate extended to the reset (or 100%).
 Object.entries(DATA.lanes).forEach(([lane, L]) => {
   if (!L.projection) return;
