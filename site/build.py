@@ -74,6 +74,39 @@ def linreg_slope_pct_per_hour(pts):
     return sxy / sxx
 
 
+def current_cycle_points(weekly):
+    """Points in the lane's current (latest) cycle only.
+
+    Uses the same reset bucketing as cycle_history: each row takes its
+    own reset, or inherits the previous row's when the source omitted
+    it, and rows are bucketed by the reset's ET calendar date (some
+    lanes report the reset with per-sample jitter). Burn rate is fit
+    over this cycle alone -- fitting over all history mixes in every
+    past reset, which flattens the slope to ~zero and leaves the
+    "100% in" ETA permanently blank. (Jeff, 2026-12-09.)
+    """
+    et = ZoneInfo(LOCAL_TZ)
+    last_reset = None
+    buckets = {}
+    order = []
+    for r in weekly:
+        if r["reset_iso"]:
+            try:
+                last_reset = datetime.fromisoformat(r["reset_iso"])
+            except Exception:
+                pass
+        if last_reset is None:
+            continue
+        key = last_reset.astimezone(et).date()
+        if key not in buckets:
+            buckets[key] = []
+            order.append(key)
+        buckets[key].append(r)
+    if not order:
+        return weekly
+    return buckets[order[-1]]
+
+
 def cycle_history(weekly, window_hours, now):
     """Per-cycle stats for a lane's headline (weekly) rows, newest first.
 
@@ -150,7 +183,7 @@ def main():
                 reset_in = (rt - now).total_seconds() / 3600.0
             except Exception:
                 pass
-        slope = linreg_slope_pct_per_hour(weekly)
+        slope = linreg_slope_pct_per_hour(current_cycle_points(weekly))
         # Time bar: fraction of the current window already elapsed. All
         # current lanes run 7-day windows; keyed off the window name so a
         # future lane with a different window simply gets no time bar.
@@ -360,8 +393,8 @@ def main():
   </div>
   <p class="foot">Each assistant samples its own platform's subscription every ~15 minutes.
   Percentages are % of that platform's own limit, so the lines are comparable as "how hot
-  each subscription is running". Burn rate is a least-squares fit over each lane's headline
-  series; dashed lines project it to the reset (capped at 100%). The Muse card's
+  each subscription is running". Burn rate is a least-squares fit over each lane's current
+  cycle; dashed lines project it to the reset (capped at 100%). The Muse card's
   free-tier equivalence uses the estimated 5x Power/Free allowance ratio, and the
   "Free" tick on its bar marks where one full Free-tier week runs out (20% of the
   Power bar). Grok's single series is the platform (Grok Bot) reading, which
