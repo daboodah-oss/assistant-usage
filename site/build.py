@@ -9,7 +9,7 @@ import csv
 import html
 import json
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, date
 from zoneinfo import ZoneInfo
 
 HOME = os.path.expanduser("~")
@@ -30,6 +30,40 @@ LANES = [
 # the API exposes only % of allowance, never token counts).
 FREE_EQUIV_RATIO = {"muse": 5.0}
 LOCAL_TZ = "America/Indiana/Indianapolis"
+
+
+# Subscription renewal anchors: (a known renewal date, period). None of
+# the three usage feeds reports a billing date, so these are configured
+# from Jeff's records and rolled forward by build.py -- the card always
+# shows the NEXT renewal. Muse Power: monthly on the 10th (purchased
+# 2026-10-10; Jeff confirmed monthly-on-the-10th 2026-12-11). Claude
+# Pro: annual, renews Mar 16 ($200/yr). Grok Ultra: monthly on the 15th
+# (purchased 2026-11-14, first renewal 2026-12-15).
+RENEWALS = {
+    "muse": (date(2026, 10, 10), "monthly"),
+    "claude": (date(2026, 3, 16), "annual"),
+    "grok": (date(2026, 12, 15), "monthly"),
+}
+
+
+def _add_months(d, months):
+    y = d.year + (d.month - 1 + months) // 12
+    m = (d.month - 1 + months) % 12 + 1
+    mdays = [31, 29 if (y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)) else 28,
+             31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+    return date(y, m, min(d.day, mdays))
+
+
+def next_renewal(lane, today):
+    """Next renewal date for a lane on/after today, or None."""
+    cfg = RENEWALS.get(lane)
+    if not cfg:
+        return None
+    d, period = cfg
+    step = 1 if period == "monthly" else 12
+    while d < today:
+        d = _add_months(d, step)
+    return d
 
 
 def load_lane(lane):
@@ -224,9 +258,11 @@ def main():
         # now (see the splice above), so there is no separate Grok Bot
         # meter or chart line. The payload key stays for template stability.
         extra = None
+        renew = next_renewal(lane, now.astimezone(ZoneInfo(LOCAL_TZ)).date())
         lanes[lane] = {
             "label": label, "color": color,
             "extra": extra,
+            "renewal": renew.strftime("%b %d, %Y") if renew else None,
             "latest": ({
                 "pct": last_pct, "plan": last["plan"],
                 "reset_iso": last["reset_iso"],
@@ -299,7 +335,7 @@ def main():
   .card .k { font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:#9aa3b5; margin-bottom:8px; }
   .card .k { display:flex; align-items:center; gap:6px; }
   .stalebadge { margin-left:auto; background:#f26d6d22; color:#f26d6d; border:1px solid #f26d6d66; font-size:.68rem; font-weight:600; padding:2px 8px; border-radius:999px; text-transform:none; letter-spacing:0; white-space:nowrap; }
-  .card.stale .toprow, .card.stale .fuelwrap, .card.stale .timelab, .card.stale .extra { opacity:.45; }
+  .card.stale .toprow, .card.stale .fuelwrap, .card.stale .timelab, .card.stale .extra, .card.stale .renewlab { opacity:.45; }
   .extra { margin-top:16px; border-top:1px solid #26314a; padding-top:12px; }
   .extra .k2 { display:flex; align-items:center; gap:6px; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:#9aa3b5; margin-bottom:8px; }
   .extra .k2 .plan { text-transform:none; letter-spacing:0; }
@@ -329,6 +365,8 @@ def main():
   .timebar { height:6px; border-radius:3px; background:#1d2740; margin-top:5px; overflow:hidden; }
   .timebar > div { height:100%; border-radius:3px; opacity:.55; }
   .timelab { display:flex; justify-content:space-between; font-size:.68rem; color:#66708a; margin-top:4px; }
+  .renewlab { font-size:.68rem; color:#66708a; margin-top:4px; }
+  .renewlab b { color:#9aa3b5; font-weight:600; }
   .panel { background:#131b2c; border:1px solid #26314a; border-radius:14px; padding:18px; margin-bottom:20px; }
   .panel h2 { font-size:1.05rem; margin:0 0 12px; }
   .chartfilter { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
@@ -445,7 +483,7 @@ cards.innerHTML = Object.entries(DATA.lanes).map(([lane, L]) => {
   return `<div class="card${stale ? ' stale' : ''}"><div class="k"><span style="color:${L.color}">●</span> ${L.label} <span class="plan">– ${plan}</span>${badge}</div>
     <div class="toprow"><div class="bignum" style="${cls}">${Math.round(s.pct)}<span class="pct">%</span></div><div class="pills">${chips}</div></div>
     <div class="fuelwrap">${mark}<div class="fuelbar"><div style="width:${s.pct}%; background:${statusColor(s.pct)}"></div></div><div class="barlab"><span>0%</span><span><b>${Math.round(rem)}%</b> remaining${samplesNote}</span><span>100%</span></div>${st.time_pct != null ? `<div class="timebar" title="Time elapsed in the current 7-day window"><div style="width:${st.time_pct}%; background:${L.color}"></div></div>` : ''}</div>
-    ${st.time_pct != null ? `<div class="timelab"><span>${st.time_start}</span><span>resets ${st.time_reset}</span></div>` : ''}</div>`;
+    ${st.time_pct != null ? `<div class="timelab"><span>${st.time_start}</span><span>resets ${st.time_reset}</span></div>` : ''}${L.renewal ? `<div class="renewlab">Renews <b>${L.renewal}</b></div>` : ''}</div>`;
 }).join('');
 const histEl = document.getElementById('history');
 histEl.innerHTML = Object.entries(DATA.lanes)
