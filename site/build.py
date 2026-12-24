@@ -237,6 +237,16 @@ def main():
         last_pct = last["pct"] if last else None
         hit_h = ((100.0 - last_pct) / slope
                  if (last and slope > 0 and last_pct < 100) else None)
+        # Forecast gap: hours between the projected run-out and the reset,
+        # present only when the pace runs out early (or is already at 100%).
+        gap_h = runs_out = None
+        if last and reset_in is not None and reset_in > 0 and last_pct is not None:
+            if last_pct >= 100:
+                gap_h, runs_out = reset_in, "now"
+            elif hit_h is not None and hit_h < reset_in:
+                gap_h = reset_in - hit_h
+                runs_out = (last["ts"] + timedelta(hours=hit_h)).astimezone(
+                    ZoneInfo(LOCAL_TZ)).strftime("%b %d · %I:%M %p")
         proj = None
         if last and slope > 0 and last_pct < 100 and last["reset_iso"]:
             try:
@@ -273,6 +283,8 @@ def main():
             "stats": {
                 "burn_per_hour": round(slope, 3),
                 "hours_to_100": round(hit_h, 2) if hit_h is not None else None,
+                "gap_h": round(gap_h, 2) if gap_h is not None else None,
+                "runs_out": runs_out,
                 "samples": len(weekly),
                 "time_pct": time_pct, "time_start": time_start, "time_reset": time_reset,
                 **({"free_equiv": round(last_pct * FREE_EQUIV_RATIO[lane], 1),
@@ -335,7 +347,7 @@ def main():
   .card .k { font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:#9aa3b5; margin-bottom:8px; }
   .card .k { display:flex; align-items:center; gap:6px; }
   .stalebadge { margin-left:auto; background:#f26d6d22; color:#f26d6d; border:1px solid #f26d6d66; font-size:.68rem; font-weight:600; padding:2px 8px; border-radius:999px; text-transform:none; letter-spacing:0; white-space:nowrap; }
-  .card.stale .toprow, .card.stale .fuelwrap, .card.stale .timelab, .card.stale .extra, .card.stale .renewlab { opacity:.45; }
+  .card.stale .toprow, .card.stale .fuelwrap, .card.stale .timelab, .card.stale .extra, .card.stale .renewlab, .card.stale .gaplab { opacity:.45; }
   .extra { margin-top:16px; border-top:1px solid #26314a; padding-top:12px; }
   .extra .k2 { display:flex; align-items:center; gap:6px; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:#9aa3b5; margin-bottom:8px; }
   .extra .k2 .plan { text-transform:none; letter-spacing:0; }
@@ -367,6 +379,8 @@ def main():
   .timelab { display:flex; justify-content:space-between; font-size:.68rem; color:#66708a; margin-top:4px; }
   .renewlab { font-size:.68rem; color:#66708a; margin-top:4px; }
   .renewlab b { color:#9aa3b5; font-weight:600; }
+  .gaplab { margin-top:8px; padding:6px 10px; border:1px solid #f26d6d66; background:#f26d6d14; border-radius:8px; font-size:.78rem; color:#ffb1b1; }
+  .gaplab b { color:#ffd7d7; font-weight:600; }
   .panel { background:#131b2c; border:1px solid #26314a; border-radius:14px; padding:18px; margin-bottom:20px; }
   .panel h2 { font-size:1.05rem; margin:0 0 12px; }
   .chartfilter { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
@@ -432,7 +446,9 @@ def main():
   <p class="foot">Each assistant samples its own platform's subscription every ~15 minutes.
   Percentages are % of that platform's own limit, so the lines are comparable as "how hot
   each subscription is running". Burn rate is a least-squares fit over each lane's current
-  cycle; dashed lines project it to the reset (capped at 100%). The Muse card's
+  cycle; dashed lines project it to the reset (capped at 100%). When that pace
+  projects running out before the reset, the card shows a forecast gap line:
+  how long the dry spell would last and when the run-out would land. The Muse card's
   free-tier equivalence uses the estimated 5x Power/Free allowance ratio, and the
   "Free" tick on its bar marks where one full Free-tier week runs out (20% of the
   Power bar). Grok's single series is the platform (Grok Bot) reading, which
@@ -483,7 +499,7 @@ cards.innerHTML = Object.entries(DATA.lanes).map(([lane, L]) => {
   return `<div class="card${stale ? ' stale' : ''}"><div class="k"><span style="color:${L.color}">●</span> ${L.label} <span class="plan">– ${plan}</span>${badge}</div>
     <div class="toprow"><div class="bignum" style="${cls}">${Math.round(s.pct)}<span class="pct">%</span></div><div class="pills">${chips}</div></div>
     <div class="fuelwrap">${mark}<div class="fuelbar"><div style="width:${s.pct}%; background:${statusColor(s.pct)}"></div></div><div class="barlab"><span>0%</span><span><b>${Math.round(rem)}%</b> remaining${samplesNote}</span><span>100%</span></div>${st.time_pct != null ? `<div class="timebar" title="Time elapsed in the current 7-day window"><div style="width:${st.time_pct}%; background:${L.color}"></div></div>` : ''}</div>
-    ${st.time_pct != null ? `<div class="timelab"><span>${st.time_start}</span><span>resets ${st.time_reset}</span></div>` : ''}${L.renewal ? `<div class="renewlab">Renews <b>${L.renewal}</b></div>` : ''}</div>`;
+    ${st.time_pct != null ? `<div class="timelab"><span>${st.time_start}</span><span>resets ${st.time_reset}</span></div>` : ''}${st.gap_h != null ? `<div class="gaplab">Forecast gap <b>${fmtDur(st.gap_h)} dry</b> — runs out ${st.runs_out === 'now' ? 'now' : st.runs_out}</div>` : ''}${L.renewal ? `<div class="renewlab">Renews <b>${L.renewal}</b></div>` : ''}</div>`;
 }).join('');
 const histEl = document.getElementById('history');
 histEl.innerHTML = Object.entries(DATA.lanes)
