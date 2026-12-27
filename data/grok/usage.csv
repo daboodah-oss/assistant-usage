@@ -21436,3 +21436,5 @@ timestamp_utc,usage_pct,plan,reset_iso,window,raw
 2026-12-27T03:08:50+00:00,1,Ultra,2027-01-03T02:41:26.396+00:00,weekly_GrokBot,product=GrokBot 1%
 2026-12-27T03:39:18+00:00,1,Ultra,2027-01-03T02:41:26.396+00:00,weekly,source=billing weekly=1% products=GrokBot:1 api_tier=SuperGrok Heavy
 2026-12-27T03:39:18+00:00,1,Ultra,2027-01-03T02:41:26.396+00:00,weekly_GrokBot,product=GrokBot 1%
+2026-12-27T04:07:27+00:00,1,Ultra,2027-01-03T02:41:26.396+00:00,weekly,source=billing weekly=1% products=GrokBot:1 api_tier=SuperGrok Heavy
+2026-12-27T04:07:27+00:00,1,Ultra,2027-01-03T02:41:26.396+00:00,weekly_GrokBot,product=GrokBot 1%
